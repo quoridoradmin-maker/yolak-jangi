@@ -1,0 +1,67 @@
+name: build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      apk:
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency: build
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BASE: https://github.com/godotengine/godot/releases/download/4.8-stable
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check what to build
+        id: what
+        run: |
+          [ -f main.gd ] && echo game=true >> $GITHUB_OUTPUT || echo "main.gd yo'q"
+          if [ "${{ inputs.apk }}" = "true" ] || ! gh release view latest --json assets -q '.assets[].name' | grep -q '\.apk$'; then
+            echo apk=true >> $GITHUB_OUTPUT
+          fi
+      - name: Godot
+        if: steps.what.outputs.game
+        run: |
+          curl -sSLo /tmp/g.zip $BASE/Godot_v4.8-stable_linux.x86_64.zip
+          unzip -q /tmp/g.zip -d /tmp
+          mv /tmp/Godot_v4.8-stable_linux.x86_64 /tmp/godot
+          /tmp/godot --headless --path . --import
+          mkdir -p out
+          /tmp/godot --headless --path . --export-pack Android out/game.pck
+          test -s out/game.pck
+          echo ${{ github.run_number }} > out/version.txt
+      - uses: actions/setup-java@v4
+        if: steps.what.outputs.game && steps.what.outputs.apk
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: APK
+        if: steps.what.outputs.game && steps.what.outputs.apk
+        run: |
+          curl -sSLo /tmp/t.tpz $BASE/Godot_v4.8-stable_export_templates.tpz
+          D=$HOME/.local/share/godot/export_templates/4.8.stable
+          mkdir -p $D && unzip -qj /tmp/t.tpz 'templates/android_*' 'templates/version.txt' -d $D
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PATH=/tmp/k.keystore
+          export GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android
+          keytool -genkeypair -keystore /tmp/k.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname CN=Yolak
+          /tmp/godot --headless --editor --quit --path . || true
+          F=$(ls $HOME/.config/godot/editor_settings-4*.tres)
+          sed -i '/export\/android\/\(java\|android\)_sdk_path/d' $F
+          sed -i "/^\[resource\]/a export/android/java_sdk_path = \"$JAVA_HOME\"\nexport/android/android_sdk_path = \"$ANDROID_HOME\"" $F
+          /tmp/godot --headless --path . --export-debug Android out/yolak-jangi.apk
+          test -s out/yolak-jangi.apk
+      - name: Release
+        if: steps.what.outputs.game
+        run: |
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Yo'lak jangi" --notes "APK va yangilanish fayllari"
+          gh release upload latest --clobber out/*.apk 2>/dev/null || true
+          gh release upload latest --clobber out/game.pck
+          gh release upload latest --clobber out/version.txt
