@@ -1,3 +1,0 @@
-"Stelae knight" (https://sketchfab.com/3d-models/stelae-knight-0a795ae613f2496e955974ca37bf1e94) by Muru, concept art by Shuohan.
-License: CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/)
-Changes: textures resized to 1K and converted to JPEG.
