@@ -32,6 +32,7 @@ jobs:
           curl -sSLo /tmp/g.zip $BASE/Godot_v4.8-stable_linux.x86_64.zip
           unzip -q /tmp/g.zip -d /tmp
           mv /tmp/Godot_v4.8-stable_linux.x86_64 /tmp/godot
+          if [ -f fetch.sh ]; then sh -e fetch.sh; fi
           /tmp/godot --headless --path . --import
           mkdir -p out
           /tmp/godot --headless --path . --export-pack Android out/game.pck
